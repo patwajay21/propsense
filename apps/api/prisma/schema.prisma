@@ -1,0 +1,146 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  BUILDER
+  ADMIN
+}
+
+enum DocumentType {
+  RERA
+  LAND
+  PLAN
+  NOC
+}
+
+enum DocumentStatus {
+  VERIFIED
+  UNDER_REVIEW
+  INVALID
+}
+
+enum WarningLevel {
+  MINOR
+  REPEAT
+  BLACKLISTED
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         Role       @default(USER)
+  builder      Builder?
+  favorites    Favorite[]
+  reviews      Review[]
+  createdAt    DateTime   @default(now())
+}
+
+model Builder {
+  id            String           @id @default(cuid())
+  name          String
+  rating        Float            @default(0)
+  status        String           @default("ACTIVE")
+  isBlacklisted Boolean          @default(false)
+  summary       String?
+  userId        String?          @unique
+  user          User?            @relation(fields: [userId], references: [id])
+  properties    Property[]
+  documents     BuilderDocument[]
+  reviews       Review[]
+  warnings      Warning[]
+  createdAt     DateTime         @default(now())
+}
+
+model Property {
+  id           String       @id @default(cuid())
+  title        String
+  area         String
+  address      String
+  type         String
+  price        BigInt
+  pricePerSqft Int
+  bedrooms     Int
+  bathrooms    Int
+  sqft         Int
+  lat          Float
+  lng          Float
+  images       String[]
+  builderId    String
+  builder      Builder      @relation(fields: [builderId], references: [id])
+  predictions  Prediction[]
+  favorites    Favorite[]
+  createdAt    DateTime     @default(now())
+}
+
+model BuilderDocument {
+  id        String         @id @default(cuid())
+  builderId String
+  builder   Builder        @relation(fields: [builderId], references: [id])
+  type      DocumentType
+  status    DocumentStatus @default(UNDER_REVIEW)
+  fileUrl   String
+  uploadedAt DateTime      @default(now())
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  builderId String
+  userId    String
+  rating    Int
+  comment   String
+  builder   Builder  @relation(fields: [builderId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Warning {
+  id        String       @id @default(cuid())
+  builderId String
+  level     WarningLevel
+  reason    String
+  builder   Builder      @relation(fields: [builderId], references: [id])
+  createdAt DateTime     @default(now())
+}
+
+model AreaStat {
+  id                       String   @id @default(cuid())
+  area                     String   @unique
+  avgPricePerSqft           Int
+  demandScore               Int
+  livabilityScore           Int
+  infrastructureScore       Int
+  investmentRecommendation  String
+  trend                     Json
+  createdAt                 DateTime @default(now())
+}
+
+model Prediction {
+  id             String   @id @default(cuid())
+  propertyId     String
+  horizonYears   Int
+  predictedPrice BigInt
+  growthPercent  Float
+  confidence     Float
+  property       Property @relation(fields: [propertyId], references: [id])
+  createdAt      DateTime @default(now())
+}
+
+model Favorite {
+  id         String   @id @default(cuid())
+  userId     String
+  propertyId String
+  user       User     @relation(fields: [userId], references: [id])
+  property   Property @relation(fields: [propertyId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, propertyId])
+}

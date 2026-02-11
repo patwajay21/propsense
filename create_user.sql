@@ -1,0 +1,1 @@
+CREATE USER propsense WITH PASSWORD 'prop123@';
